@@ -3,7 +3,14 @@ import { startDemoSimulation, stopDemoSimulation } from './socketService.js';
 
 let ioInstance: Server | null = null;
 
-export const demoDataService = {
+interface DemoDataService {
+  start(io: Server): void;
+  stop(): void;
+  getIo(): Server | null;
+  isRunning(): boolean;
+}
+
+export const demoDataService: DemoDataService = {
   start(io: Server) {
     ioInstance = io;
     startDemoSimulation(io);
