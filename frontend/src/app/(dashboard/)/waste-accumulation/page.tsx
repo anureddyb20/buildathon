@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { WasteAccumulationPage } from '@/components/dashboard/WasteAccumulationPage';
+import { WasteAccumulationPage as WasteAccumulationPageComponent } from '@/components/dashboard/WasteAccumulationPage';
 
 export default function WasteAccumulationPage() {
   return (
     <DashboardLayout>
-      <WasteAccumulationPage />
+      <WasteAccumulationPageComponent />
     </DashboardLayout>
   );
 }

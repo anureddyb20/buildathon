@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { HistoryPage } from '@/components/dashboard/HistoryPage';
+import { HistoryPage as HistoryPageComponent } from '@/components/dashboard/HistoryPage';
 
 export default function HistoryPage() {
   return (
     <DashboardLayout>
-      <HistoryPage />
+      <HistoryPageComponent />
     </DashboardLayout>
   );
 }
