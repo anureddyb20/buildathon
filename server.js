@@ -1,6 +1,8 @@
 /**
  * Custom Next.js Server with Integrated Backend & Socket.IO
  * Runs everything on a single port (3000)
+ * 
+ * NOTE: Run `npm run build:backend` first to compile TypeScript to backend/dist/
  */
 const { createServer } = require('http');
 const { parse } = require('url');
@@ -11,9 +13,10 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
+const path = require('path');
 
 // Load environment variables
-dotenv.config({ path: './backend/.env' });
+dotenv.config({ path: path.join(__dirname, 'backend', '.env') });
 
 const dev = process.env.NODE_ENV !== 'production';
 const hostname = process.env.HOSTNAME || '0.0.0.0';
@@ -53,27 +56,29 @@ expressApp.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Import backend routes dynamically (after Next.js is ready)
+// Load backend routes from compiled output
 let backendRoutesLoaded = false;
 
 async function loadBackendRoutes() {
   if (backendRoutesLoaded) return;
   
   try {
-    // Dynamic imports for ESM modules
-    const { sensorRoutes } = await import('./backend/src/routes/sensors.js');
-    const { cameraRoutes } = await import('./backend/src/routes/camera.js');
-    const { aiRoutes } = await import('./backend/src/routes/ai.js');
-    const { mechanicalRoutes } = await import('./backend/src/routes/mechanical.js');
-    const { chamberRoutes } = await import('./backend/src/routes/chamber.js');
-    const { alertRoutes } = await import('./backend/src/routes/alerts.js');
-    const { historyRoutes } = await import('./backend/src/routes/history.js');
-    const { deviceRoutes } = await import('./backend/src/routes/devices.js');
-    const { settingsRoutes } = await import('./backend/src/routes/settings.js');
-    const { healthRoutes } = await import('./backend/src/routes/health.js');
-    const { errorHandler } = await import('./backend/src/middleware/errorHandler.js');
-    const { setupSocketHandlers } = await import('./backend/src/services/socketService.js');
-    const { demoDataService } = await import('./backend/src/services/demoDataService.js');
+    // Import compiled backend routes (from backend/dist/)
+    const backendDist = path.join(__dirname, 'backend', 'dist');
+    
+    const { sensorRoutes } = await import(path.join(backendDist, 'routes', 'sensors.js'));
+    const { cameraRoutes } = await import(path.join(backendDist, 'routes', 'camera.js'));
+    const { aiRoutes } = await import(path.join(backendDist, 'routes', 'ai.js'));
+    const { mechanicalRoutes } = await import(path.join(backendDist, 'routes', 'mechanical.js'));
+    const { chamberRoutes } = await import(path.join(backendDist, 'routes', 'chamber.js'));
+    const { alertRoutes } = await import(path.join(backendDist, 'routes', 'alerts.js'));
+    const { historyRoutes } = await import(path.join(backendDist, 'routes', 'history.js'));
+    const { deviceRoutes } = await import(path.join(backendDist, 'routes', 'devices.js'));
+    const { settingsRoutes } = await import(path.join(backendDist, 'routes', 'settings.js'));
+    const { healthRoutes } = await import(path.join(backendDist, 'routes', 'health.js'));
+    const { errorHandler } = await import(path.join(backendDist, 'middleware', 'errorHandler.js'));
+    const { setupSocketHandlers } = await import(path.join(backendDist, 'services', 'socketService.js'));
+    const { demoDataService } = await import(path.join(backendDist, 'services', 'demoDataService.js'));
 
     // API Routes
     expressApp.use('/api/sensors', sensorRoutes);
@@ -99,9 +104,11 @@ async function loadBackendRoutes() {
     }
 
     backendRoutesLoaded = true;
-    console.log('✅ Backend routes loaded');
+    console.log('✅ Backend routes loaded from compiled output');
   } catch (error) {
-    console.error('❌ Failed to load backend routes:', error);
+    console.error('❌ Failed to load backend routes:', error.message);
+    console.log('💡 Make sure to run `npm run build:backend` first');
+    // Don't throw - allow Next.js to start for frontend-only development
   }
 }
 
