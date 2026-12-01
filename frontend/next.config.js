@@ -8,30 +8,9 @@ const nextConfig = {
       {
         protocol: 'http',
         hostname: 'localhost',
-        port: '3001',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '8001',
+        port: '3000',
       },
     ],
-  },
-  async rewrites() {
-    return [
-      {
-        source: '/api/backend/:path*',
-        destination: 'http://localhost:3001/api/:path*',
-      },
-      {
-        source: '/api/ai/:path*',
-        destination: 'http://localhost:8001/api/:path*',
-      },
-      {
-        source: '/ai/:path*',
-        destination: 'http://localhost:8001/:path*',
-      },
-    ];
   },
   webpack(config) {
     config.externals.push({

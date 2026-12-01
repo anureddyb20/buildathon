@@ -1,267 +1,264 @@
 /**
- * Unified Server Entry Point - Development Mode
- * Runs Next.js dev server + Express backend + Socket.IO on a single port (3000)
- * 
- * Architecture:
- * - Next.js dev server: port 3001 (internal only)
- * - Unified Express gateway + Socket.IO: port 3000 (browser-facing)
- * - AI service: port 8001 (started separately via npm run dev:ai)
+ * Unified Server Entry Point
+ * Runs Next.js frontend + Express backend + Socket.IO + AI proxy on ONE localhost port (3000).
+ *
+ * Everything is accessible from http://localhost:3000:
+ * - Frontend UI:   http://localhost:3000
+ * - Backend API:   http://localhost:3000/api/*
+ * - WebSocket:     ws://localhost:3000
+ * - AI Service:    http://localhost:3000/ai/* (internally managed on 127.0.0.1)
  */
 
-const { spawn } = require('child_process');
-const express = require('express');
-const { Server } = require('socket.io');
+const { spawn, execSync } = require('child_process');
 const { createServer } = require('http');
+const { parse } = require('url');
+const path = require('path');
+const express = require('express');
+const next = require('next');
+const { Server } = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
-const path = require('path');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
-// Load environment variables
+if (process.argv.includes('--prod')) {
+    process.env.NODE_ENV = 'production';
+}
+
+// Load environment variables (without overriding explicit NODE_ENV)
 dotenv.config({ path: path.join(__dirname, 'backend', '.env') });
 
+const dev = process.env.NODE_ENV !== 'production';
 const port = parseInt(process.env.PORT || '3000', 10);
-const nextPort = parseInt(process.env.NEXT_PORT || '3001', 10);
+const aiInternalHost = process.env.AI_INTERNAL_HOST || '127.0.0.1';
+const aiInternalPort = parseInt(process.env.AI_INTERNAL_PORT || '8001', 10);
+const aiServiceUrl = process.env.AI_SERVICE_URL && !process.env.AI_SERVICE_URL.includes('localhost:8001')
+    ? process.env.AI_SERVICE_URL
+    : `http://${aiInternalHost}:${aiInternalPort}`;
 
-// Track child processes for graceful shutdown
 const childProcesses = [];
 
-// 1. Start Next.js dev server as a child process (ONCE)
-function startNextJs() {
-    console.log('🚀 Starting Next.js dev server on port ' + nextPort + '...');
-    const isWindows = process.platform === 'win32';
-    const npmCmd = isWindows ? 'npm.cmd' : 'npm';
-
-    const nextServer = spawn(npmCmd, ['run', 'dev'], {
-        cwd: path.join(__dirname, 'frontend'),
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: Object.assign({}, process.env, { PORT: String(nextPort), NODE_ENV: 'development' }),
-        shell: isWindows, // Use shell on Windows to find npm.cmd
-        windowsVerbatimArguments: true,
-    });
-
-    nextServer.stdout.on('data', function(data) {
-        var msg = data.toString().trim();
-        if (msg) console.log('[Next.js] ' + msg);
-    });
-
-    nextServer.stderr.on('data', function(data) {
-        var msg = data.toString().trim();
-        if (msg) console.error('[Next.js ERROR] ' + msg);
-    });
-
-    nextServer.on('close', function(code) {
-        console.log('Next.js server exited with code ' + code);
-    });
-
-    nextServer.on('error', function(err) {
-        console.error('Failed to start Next.js:', err.message);
-    });
-
-    childProcesses.push(nextServer);
-    return nextServer;
-}
-
-// Wait for Next.js to be ready by polling its health endpoint
-function waitForNextJsReady() {
-    return new Promise(function(resolve, reject) {
-        var attempts = 0;
-        var maxAttempts = 120; // 120 seconds max
-        var checkInterval = setInterval(function() {
-            attempts++;
-            require('http').get('http://localhost:' + nextPort, function(res) {
-                // Accept 200, 304, and 307 (Next.js redirects)
-                if (res.statusCode === 200 || res.statusCode === 304 || res.statusCode === 307) {
-                    clearInterval(checkInterval);
-                    console.log('[Next.js] Ready after ' + attempts + ' attempts (status: ' + res.statusCode + ')');
-                    resolve();
-                } else {
-                    // Still starting
-                }
-            }).on('error', function() {
-                // Still starting
-            });
-
-            if (attempts >= maxAttempts) {
-                clearInterval(checkInterval);
-                reject(new Error('Next.js failed to start within ' + maxAttempts + ' seconds'));
-            }
-        }, 1000);
-    });
-}
-
-// 2. Start unified Express + Socket.IO server (ONCE)
-function startUnifiedServer() {
-    console.log('🚀 Starting unified Express + Socket.IO server on port ' + port + '...');
-
-    var expressApp = express();
-
-    // Express middleware
-    expressApp.use(helmet({
-        crossOriginResourcePolicy: { policy: 'cross-origin' },
-    }));
-    expressApp.use(cors({
-        origin: 'http://localhost:' + port,
-        credentials: true,
-    }));
-    expressApp.use(morgan('combined'));
-    expressApp.use(express.json({ limit: '10mb' }));
-    expressApp.use(express.urlencoded({ extended: true }));
-
-    // Health check
-    expressApp.get('/api/health', function(req, res) {
-        res.json({ status: 'ok', timestamp: new Date().toISOString() });
-    });
-
-    // Load backend routes (ONCE)
-    var backendRoutesLoaded = false;
-
-    function loadBackendRoutes() {
-        if (backendRoutesLoaded) return;
-        backendRoutesLoaded = true;
-
-        try {
-            var backendDist = path.join(__dirname, 'backend', 'dist');
-
-            var sensorRoutes = require(backendDist + '/routes/sensors.js').sensorRoutes;
-            var cameraRoutes = require(backendDist + '/routes/camera.js').cameraRoutes;
-            var aiRoutes = require(backendDist + '/routes/ai.js').aiRoutes;
-            var mechanicalRoutes = require(backendDist + '/routes/mechanical.js').mechanicalRoutes;
-            var chamberRoutes = require(backendDist + '/routes/chamber.js').chamberRoutes;
-            var alertRoutes = require(backendDist + '/routes/alerts.js').alertRoutes;
-            var historyRoutes = require(backendDist + '/routes/history.js').historyRoutes;
-            var deviceRoutes = require(backendDist + '/routes/devices.js').deviceRoutes;
-            var settingsRoutes = require(backendDist + '/routes/settings.js').settingsRoutes;
-            var healthRoutes = require(backendDist + '/routes/health.js').healthRoutes;
-            var errorHandler = require(backendDist + '/middleware/errorHandler.js').errorHandler;
-            var setupSocketHandlers = require(path.join(__dirname, 'backend', 'dist', 'services', 'socketService.js')).setupSocketHandlers;
-            var demoDataService = require(backendDist + '/services/demoDataService.js').demoDataService;
-
-            // API Routes
-            expressApp.use('/api/sensors', sensorRoutes);
-            expressApp.use('/api/camera', cameraRoutes);
-            expressApp.use('/api/ai', aiRoutes);
-            expressApp.use('/api/mechanical', mechanicalRoutes);
-            expressApp.use('/api/chamber', chamberRoutes);
-            expressApp.use('/api/alerts', alertRoutes);
-            expressApp.use('/api/history', historyRoutes);
-            expressApp.use('/api/devices', deviceRoutes);
-            expressApp.use('/api/settings', settingsRoutes);
-            expressApp.use('/api/health', healthRoutes);
-
-            // Error handling
-            expressApp.use(errorHandler);
-
-            console.log('✅ Backend routes loaded');
-
-            // Create HTTP server
-            var httpServer = createServer(expressApp);
-
-            // Attach Socket.IO to THE SAME HTTP server
-            var io = new Server(httpServer, {
-                cors: {
-                    origin: 'http://localhost:' + port,
-                    methods: ['GET', 'POST'],
-                    credentials: true,
-                },
-            });
-
-            var setupSocketHandlers = require(path.join(__dirname, 'backend', 'dist', 'services', 'socketService.js')).setupSocketHandlers;
-            setupSocketHandlers(io);
-
-            var demoDataService = require(path.join(__dirname, 'backend', 'dist', 'services', 'demoDataService.js')).demoDataService;
-
-            if (process.env.DEMO_MODE !== 'false') {
-                demoDataService.start(io);
-            }
-
-            // Proxy non-API requests to Next.js dev server
-            expressApp.use('/', createProxyMiddleware({
-                target: 'http://localhost:' + nextPort,
-                changeOrigin: true,
-                ws: true,
-            }));
-
-            // Start the unified HTTP server (Express + Socket.IO + Next.js proxy)
-            httpServer.listen(port, '0.0.0.0', function() {
-                console.log('🚀 Unified server running on http://0.0.0.0:' + port);
-                console.log('📡 Socket.IO integrated');
-                console.log('🌐 Frontend (via Next.js dev): http://localhost:' + port);
-                console.log('🔌 API: http://localhost:' + port + '/api');
-                console.log('🤖 AI Proxy: http://localhost:' + port + '/ai');
-            });
-
-        } catch (error) {
-            console.error('Failed to load backend routes:', error.message);
-            console.log('Make sure to run `npm run build:backend` first');
-            process.exit(1);
-        }
+// Start the Python AI service internally on loopback (not exposed as a separate user URL)
+function startAiService() {
+    if (process.env.SKIP_AI_SERVICE === 'true') {
+        console.log('ℹ️ SKIP_AI_SERVICE=true, skipping internal AI service startup');
+        return null;
     }
 
-    loadBackendRoutes();
+    const aiDir = path.join(__dirname, 'ai-service');
+    const pythonCmd = process.env.PYTHON_BIN || 'python';
+    const args = [
+        '-m', 'uvicorn', 'src.main:app',
+        '--host', aiInternalHost,
+        '--port', String(aiInternalPort),
+    ];
+
+    console.log('🤖 Starting internal AI service...');
+    const aiProc = spawn(pythonCmd, args, {
+        cwd: aiDir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: Object.assign({}, process.env, {
+            BACKEND_URL: `http://127.0.0.1:${port}`,
+            YOLO_CONFIG_DIR: path.join(aiDir, '.ultralytics'),
+            PYTHONUNBUFFERED: '1',
+        }),
+    });
+
+    aiProc.stdout.on('data', (data) => {
+        const msg = data.toString().trim();
+        if (msg) console.log('[AI] ' + msg);
+    });
+
+    aiProc.stderr.on('data', (data) => {
+        const msg = data.toString().trim();
+        if (msg) console.log('[AI] ' + msg);
+    });
+
+    aiProc.on('error', (err) => {
+        console.warn(`⚠️ Internal AI service failed to start (${err.message}). Dashboard and APIs on http://localhost:${port} will still run.`);
+    });
+
+    aiProc.on('close', (code) => {
+        if (code !== 0 && code !== null) {
+            console.warn(`⚠️ Internal AI service exited with code ${code}`);
+        }
+    });
+
+    childProcesses.push(aiProc);
+    return aiProc;
 }
 
-// Startup sequence
 async function main() {
     console.log('========================================');
     console.log('Smart Drainage Dashboard - Unified Server');
     console.log('========================================');
 
-    // 1. Start Next.js dev server (once)
-    startNextJs();
+    // 1. Prepare Next.js directly inside this process (no separate port 3001)
+    const nextDir = path.join(__dirname, 'frontend');
+    const nextApp = next({ dev, hostname: 'localhost', port, dir: nextDir });
+    const nextHandler = nextApp.getRequestHandler();
 
-    // 2. Wait for Next.js to be ready
+    console.log(`🌐 Preparing Next.js (${dev ? 'development' : 'production'} mode)...`);
+    await nextApp.prepare();
+    const nextUpgradeHandler = nextApp.getUpgradeHandler();
+
+    // 2. Start internal AI service in background (proxied at /ai)
+    startAiService();
+
+    // 3. Configure Express for API + AI proxy + Next.js
+    const expressApp = express();
+
+    expressApp.use(helmet({
+        contentSecurityPolicy: false,
+        crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }));
+    expressApp.use(cors({
+        origin: `http://localhost:${port}`,
+        credentials: true,
+    }));
+
+    // Logging & body parsing scoped to /api so Next.js request streams stay intact
+    expressApp.use('/api', morgan('combined'));
+    expressApp.use('/api', express.json({ limit: '10mb' }));
+    expressApp.use('/api', express.urlencoded({ extended: true }));
+
+    // Health check
+    expressApp.get('/api/health', (req, res) => {
+        res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    });
+
+    // Load compiled backend routes
+    const backendDist = path.join(__dirname, 'backend', 'dist');
+    let setupSocketHandlers;
+    let demoDataService;
+
     try {
-        await waitForNextJsReady();
-    } catch (err) {
-        console.error('Failed to start Next.js:', err.message);
+        const { sensorRoutes } = require(path.join(backendDist, 'routes', 'sensors.js'));
+        const { cameraRoutes } = require(path.join(backendDist, 'routes', 'camera.js'));
+        const { aiRoutes } = require(path.join(backendDist, 'routes', 'ai.js'));
+        const { mechanicalRoutes } = require(path.join(backendDist, 'routes', 'mechanical.js'));
+        const { chamberRoutes } = require(path.join(backendDist, 'routes', 'chamber.js'));
+        const { alertRoutes } = require(path.join(backendDist, 'routes', 'alerts.js'));
+        const { historyRoutes } = require(path.join(backendDist, 'routes', 'history.js'));
+        const { deviceRoutes } = require(path.join(backendDist, 'routes', 'devices.js'));
+        const { settingsRoutes } = require(path.join(backendDist, 'routes', 'settings.js'));
+        const { healthRoutes } = require(path.join(backendDist, 'routes', 'health.js'));
+        const { errorHandler } = require(path.join(backendDist, 'middleware', 'errorHandler.js'));
+        setupSocketHandlers = require(path.join(backendDist, 'services', 'socketService.js')).setupSocketHandlers;
+        demoDataService = require(path.join(backendDist, 'services', 'demoDataService.js')).demoDataService;
+
+        expressApp.use('/api/sensors', sensorRoutes);
+        expressApp.use('/api/camera', cameraRoutes);
+        expressApp.use('/api/ai', aiRoutes);
+        expressApp.use('/api/mechanical', mechanicalRoutes);
+        expressApp.use('/api/chamber', chamberRoutes);
+        expressApp.use('/api/alerts', alertRoutes);
+        expressApp.use('/api/history', historyRoutes);
+        expressApp.use('/api/devices', deviceRoutes);
+        expressApp.use('/api/settings', settingsRoutes);
+        expressApp.use('/api/health', healthRoutes);
+        expressApp.use('/api', errorHandler);
+
+        console.log('✅ Backend routes loaded');
+    } catch (error) {
+        console.error('❌ Failed to load backend routes:', error.message);
+        console.log('Make sure to run `npm run build:backend` first');
         process.exit(1);
     }
 
-    // 3. Start unified server (Express + Socket.IO + Next.js proxy)
-    startUnifiedServer();
+    // Proxy /ai/* to the internal Python AI service (same origin http://localhost:3000/ai/*)
+    expressApp.use('/ai', createProxyMiddleware({
+        target: aiServiceUrl,
+        changeOrigin: true,
+        ws: true,
+        on: {
+            error: (err, req, res) => {
+                if (res && typeof res.status === 'function' && !res.headersSent) {
+                    res.status(503).json({
+                        error: 'AI service unavailable or still starting',
+                        detail: err.message,
+                    });
+                }
+            },
+        },
+    }));
+
+    // All other requests go directly to Next.js on the SAME server & port
+    expressApp.all('*', (req, res) => {
+        const parsedUrl = parse(req.url, true);
+        return nextHandler(req, res, parsedUrl);
+    });
+
+    // 4. Create ONE HTTP server and attach Socket.IO + Next.js HMR upgrades
+    const httpServer = createServer(expressApp);
+
+    const io = new Server(httpServer, {
+        cors: {
+            origin: `http://localhost:${port}`,
+            methods: ['GET', 'POST'],
+            credentials: true,
+        },
+    });
+
+    setupSocketHandlers(io);
+
+    if (process.env.DEMO_MODE !== 'false') {
+        demoDataService.start(io);
+    }
+
+    httpServer.on('upgrade', (req, socket, head) => {
+        const pathname = req.url ? parse(req.url).pathname : '';
+        if (pathname && pathname.startsWith('/_next/')) {
+            nextUpgradeHandler(req, socket, head);
+        }
+        // Socket.IO handles /socket.io/ upgrades via its own listener
+    });
+
+    httpServer.listen(port, () => {
+        console.log('----------------------------------------');
+        console.log(`🚀 Single Unified Server running at: http://localhost:${port}`);
+        console.log(`🌐 Dashboard UI:  http://localhost:${port}`);
+        console.log(`🔌 Backend API:   http://localhost:${port}/api`);
+        console.log(`📡 WebSocket:     ws://localhost:${port}`);
+        console.log(`🤖 AI Endpoints:  http://localhost:${port}/ai`);
+        console.log('----------------------------------------');
+    });
 }
 
-// Graceful shutdown
 function shutdown(signal) {
-    console.log('\n' + signal + ' received, shutting down gracefully...');
+    console.log(`\n${signal} received, shutting down gracefully...`);
 
-    // Kill child processes
-    childProcesses.forEach(function(proc) {
-        if (proc && !proc.killed) {
-            proc.kill('SIGTERM');
+    childProcesses.forEach((proc) => {
+        if (!proc || proc.killed || !proc.pid) return;
+        try {
+            if (process.platform === 'win32') {
+                execSync(`taskkill /pid ${proc.pid} /T /F`, { stdio: 'ignore' });
+            } else {
+                proc.kill('SIGTERM');
+            }
+        } catch {
+            // Process already exited
         }
     });
 
-    // Give processes time to exit
-    setTimeout(function() {
-        childProcesses.forEach(function(proc) {
-            if (proc && !proc.killed) {
-                proc.kill('SIGKILL');
-            }
-        });
-        process.exit(0);
-    }, 3000);
+    process.exit(0);
 }
 
-process.on('SIGTERM', function() { shutdown('SIGTERM'); });
-process.on('SIGINT', function() { shutdown('SIGINT'); });
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
-// Handle uncaught errors
-process.on('uncaughtException', function(err) {
+process.on('uncaughtException', (err) => {
     console.error('Uncaught exception:', err);
-    process.exit(1);
+    shutdown('UNCAUGHT_EXCEPTION');
 });
 
-process.on('unhandledRejection', function(reason) {
+process.on('unhandledRejection', (reason) => {
     console.error('Unhandled rejection:', reason);
-    process.exit(1);
+    shutdown('UNHANDLED_REJECTION');
 });
 
-// Run
-main().catch(function(err) {
+main().catch((err) => {
     console.error('Startup failed:', err);
     process.exit(1);
 });

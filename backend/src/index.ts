@@ -71,7 +71,7 @@ if (process.env.DEMO_MODE !== 'false') {
   demoDataService.start(io);
 }
 
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3000;
 
 httpServer.listen(PORT, () => {
   console.log(`🚀 Backend server running on port ${PORT}`);

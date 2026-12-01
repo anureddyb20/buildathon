@@ -30,10 +30,10 @@ A professional, real-time web dashboard for monitoring smart drainage systems wi
                     └─────────────────┘
 ```
 
-**All services run on a single port (3000) except AI Service (8001).**
+**Everything is served from ONE localhost port (`3000`):**
 - Frontend → `http://localhost:3000`
 - Backend API → `http://localhost:3000/api/*`
-- AI Service → `http://localhost:3000/ai/*` (proxied to `localhost:8001`)
+- AI Service → `http://localhost:3000/ai/*` (internally managed & proxied by `server.js`)
 - WebSocket → `ws://localhost:3000` (same origin)
 
 ## 🚀 Quick Start

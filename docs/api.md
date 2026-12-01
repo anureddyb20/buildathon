@@ -2,7 +2,7 @@
 
 ## Base URL
 ```
-Development: http://localhost:3001/api
+Development: http://localhost:3000/api
 Production:  https://api.yourdomain.com/api
 ```
 
@@ -14,7 +14,7 @@ Authorization: Bearer <token>
 
 ## WebSocket Connection
 ```
-Development: ws://localhost:3001
+Development: ws://localhost:3000
 Production:  wss://api.yourdomain.com
 ```
 
