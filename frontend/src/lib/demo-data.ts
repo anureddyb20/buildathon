@@ -572,6 +572,10 @@ export function generateDemoDevices(isDemo = true): Device[] {
 // Generate demo settings
 export function generateDemoSettings(): SystemSettings {
   return {
+    system_name: 'Smart Drainage System',
+    location: 'Station Alpha',
+    timezone: 'UTC',
+    language: 'en',
     demo_mode: 'enabled',
     thresholds: {
       chamber_nearly_full: 75,
@@ -608,6 +612,11 @@ export function generateDemoSettings(): SystemSettings {
     maintenance: {
       filter_inspection_interval_days: 7,
       chamber_cleaning_reminder_threshold: 70,
+    },
+    security: {
+      api_key: '',
+      webhook_url: '',
+      data_retention_days: '90',
     },
   };
 }
