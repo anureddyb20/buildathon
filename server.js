@@ -22,22 +22,12 @@ const dev = process.env.NODE_ENV !== 'production';
 const hostname = process.env.HOSTNAME || '0.0.0.0';
 const port = parseInt(process.env.PORT || '3000', 10);
 
-// Initialize Next.js app - specify the frontend directory
+// Initialize Next.js app
 const nextApp = next({ dev, hostname, port, dir: path.join(__dirname, 'frontend') });
 const nextHandler = nextApp.getRequestHandler();
 
 // Initialize Express app for backend API
 const expressApp = express();
-const httpServer = createServer(expressApp);
-
-// Initialize Socket.IO on the same HTTP server
-const io = new Server(httpServer, {
-  cors: {
-    origin: process.env.FRONTEND_URL || `http://localhost:${port}`,
-    methods: ['GET', 'POST'],
-    credentials: true,
-  },
-});
 
 // Express middleware
 expressApp.use(helmet({
@@ -96,6 +86,15 @@ async function loadBackendRoutes() {
     expressApp.use(errorHandler);
 
     // Setup Socket.IO
+    const httpServer = createServer(expressApp);
+    const io = new Server(httpServer, {
+      cors: {
+        origin: process.env.FRONTEND_URL || `http://localhost:${port}`,
+        methods: ['GET', 'POST'],
+        credentials: true,
+      },
+    });
+
     setupSocketHandlers(io);
 
     // Start demo data simulation
@@ -104,7 +103,7 @@ async function loadBackendRoutes() {
     }
 
     backendRoutesLoaded = true;
-    console.log('✅ Backend routes loaded from compiled output');
+    console.log('✅ Backend routes loaded');
   } catch (error) {
     console.error('❌ Failed to load backend routes:', error.message);
     console.log('💡 Make sure to run `npm run build:backend` first');
@@ -112,9 +111,11 @@ async function loadBackendRoutes() {
   }
 }
 
-// Handle all requests
+// Handle all requests - Express handles API, Next.js handles everything else
 async function handleRequest(req, res) {
   const parsedUrl = parse(req.url, true);
+  
+  console.log(`[Server] Request: ${req.method} ${req.url}`);
   
   // Load backend routes on first request
   if (!backendRoutesLoaded) {
@@ -123,16 +124,18 @@ async function handleRequest(req, res) {
 
   // Let Express handle API routes first
   if (parsedUrl.pathname?.startsWith('/api/')) {
+    console.log(`[Server] Routing to Express API: ${parsedUrl.pathname}`);
     return expressApp(req, res);
   }
 
   // Otherwise let Next.js handle it
+  console.log(`[Server] Routing to Next.js: ${parsedUrl.pathname}`);
   return nextHandler(req, res, parsedUrl);
 }
 
 // Start server
 nextApp.prepare().then(() => {
-  httpServer.on('request', handleRequest);
+  const httpServer = createServer(handleRequest);
   
   httpServer.listen(port, hostname, () => {
     console.log(`🚀 Unified server running on http://${hostname}:${port}`);
@@ -149,14 +152,10 @@ nextApp.prepare().then(() => {
 // Graceful shutdown
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
-  httpServer.close(() => {
-    process.exit(0);
-  });
+  process.exit(0);
 });
 
 process.on('SIGINT', () => {
   console.log('SIGINT received, shutting down gracefully');
-  httpServer.close(() => {
-    process.exit(0);
-  });
+  process.exit(0);
 });
