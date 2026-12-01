@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { MechanicalPage } from '@/components/mechanical/MechanicalPage';
+import { MechanicalPage as MechanicalPageComponent } from '@/components/mechanical/MechanicalPage';
 
 export default function MechanicalPage() {
   return (
     <DashboardLayout>
-      <MechanicalPage />
+      <MechanicalPageComponent />
     </DashboardLayout>
   );
 }
