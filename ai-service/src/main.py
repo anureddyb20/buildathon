@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 MODEL_PATH = os.getenv("MODEL_PATH", "/models/yolov8n-drainage-v1.2.pt")
-BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:3001")
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:3000")
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.5"))
 DETECTION_INTERVAL = int(os.getenv("DETECTION_INTERVAL", "5"))  # seconds
 

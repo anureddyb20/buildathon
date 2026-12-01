@@ -1,0 +1,32 @@
+# Unified Dockerfile for Frontend + Backend
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apk add --no-cache python3 make g++
+
+# Copy package files
+COPY package*.json ./
+COPY frontend/package*.json ./frontend/
+COPY backend/package*.json ./backend/
+
+# Install all dependencies
+RUN npm ci && \
+    cd frontend && npm ci && \
+    cd ../backend && npm ci
+
+# Copy source code
+COPY . .
+
+# Generate Prisma client
+RUN cd backend && npx prisma generate
+
+# Build frontend
+RUN cd frontend && npm run build
+
+# Expose port
+EXPOSE 3000
+
+# Start unified server
+CMD ["node", "server.js"]

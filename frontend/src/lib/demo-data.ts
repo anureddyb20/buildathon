@@ -206,7 +206,7 @@ export function generateDemoCameraStatus(isDemo = true): CameraStatus {
   return {
     camera_id: 'CAM-DRAINAGE-001',
     connection_status: 'connected',
-    stream_url: 'http://localhost:8001/stream',
+    stream_url: '/ai/stream',
     last_frame: new Date().toISOString(),
     fps: 15,
     resolution: '640x480',

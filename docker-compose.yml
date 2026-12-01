@@ -19,51 +19,33 @@ services:
       timeout: 5s
       retries: 5
 
-  # Backend API Server
-  backend:
+  # Unified Frontend + Backend Server (port 3000)
+  app:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: smart-drainage-backend
+      context: .
+      dockerfile: Dockerfile.unified
+    container_name: smart-drainage-app
     environment:
       NODE_ENV: production
-      PORT: 3001
+      PORT: 3000
       FRONTEND_URL: http://localhost:3000
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/smart_drainage?schema=public
       DEMO_MODE: "true"
       JWT_SECRET: ${JWT_SECRET:-your-secret-key}
+      AI_SERVICE_URL: http://ai-service:8001
     ports:
-      - "3001:3001"
+      - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ./backend:/app
+      - ./frontend:/app/frontend
+      - ./backend:/app/backend
       - /app/node_modules
-    command: sh -c "npx prisma db push && npm run dev"
+      - /app/frontend/node_modules
+      - /app/backend/node_modules
 
-  # Frontend Next.js Server
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: smart-drainage-frontend
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3001
-      NEXT_PUBLIC_SOCKET_URL: http://localhost:3001
-      NEXT_PUBLIC_AI_URL: http://localhost:8001
-      NEXT_PUBLIC_DEMO_MODE: "true"
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
-    command: npm run dev
-
-  # AI Inference Service
+  # AI Inference Service (port 8001)
   ai-service:
     build:
       context: ./ai-service
@@ -71,17 +53,16 @@ services:
     container_name: smart-drainage-ai
     environment:
       MODEL_PATH: /models/yolov8n-drainage-v1.2.pt
-      BACKEND_URL: http://backend:3001
+      BACKEND_URL: http://app:3000
       CONFIDENCE_THRESHOLD: 0.5
       DETECTION_INTERVAL: 5
     ports:
       - "8001:8001"
     depends_on:
-      - backend
+      - app
     volumes:
       - ./ai-service:/app
       - ./models:/models
-    command: python -m uvicorn src.main:app --host 0.0.0.0 --port 8001 --reload
 
   # Redis for caching/sessions (optional)
   redis:
