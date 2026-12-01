@@ -7,11 +7,6 @@ const nextConfig = {
       {
         protocol: 'http',
         hostname: 'localhost',
-        port: '3001',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
         port: '8001',
       },
     ],
@@ -19,11 +14,7 @@ const nextConfig = {
   async rewrites() {
     return [
       {
-        source: '/api/backend/:path*',
-        destination: 'http://localhost:3001/api/:path*',
-      },
-      {
-        source: '/api/ai/:path*',
+        source: '/ai/:path*',
         destination: 'http://localhost:8001/api/:path*',
       },
     ];

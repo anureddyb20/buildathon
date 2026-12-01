@@ -38,7 +38,8 @@ interface SocketContextType {
 
 const SocketContext = createContext<SocketContextType | null>(null);
 
-const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:3001';
+// Connect to same origin (unified server on port 3000)
+const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || '';
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -47,6 +48,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const handlersRef = useRef<Map<string, Set<Function>>>(new Map());
 
   useEffect(() => {
+    // Connect to same origin - Socket.IO will use the current page's origin
     const newSocket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       reconnection: true,
