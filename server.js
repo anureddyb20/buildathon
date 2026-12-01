@@ -22,8 +22,8 @@ const dev = process.env.NODE_ENV !== 'production';
 const hostname = process.env.HOSTNAME || '0.0.0.0';
 const port = parseInt(process.env.PORT || '3000', 10);
 
-// Initialize Next.js app
-const nextApp = next({ dev, hostname, port });
+// Initialize Next.js app - specify the frontend directory
+const nextApp = next({ dev, hostname, port, dir: path.join(__dirname, 'frontend') });
 const nextHandler = nextApp.getRequestHandler();
 
 // Initialize Express app for backend API
