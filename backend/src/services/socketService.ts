@@ -87,17 +87,6 @@ export function startDemoSimulation(io: Server) {
     io.emit('sensor:ultrasonic', generateMockUltrasonicReading());
     io.emit('sensor:flow', generateMockFlowReading());
     io.emit('esp32:status', generateMockESP32Status());
-
-    // Simulate camera and AI (less frequent)
-    if (Math.random() < 0.3) {
-      const frame = generateMockCameraFrame();
-      io.emit('camera:frame', frame);
-      io.emit('camera:status', generateMockCameraStatus());
-      
-      const detection = generateMockAIDetection(frame.id);
-      io.emit('ai:detection', detection);
-      io.emit('ai:status', generateMockAIModelStatus());
-    }
   }, 2000);
 
   console.log('🎮 Demo simulation started');
@@ -175,94 +164,6 @@ function generateMockESP32Status() {
     },
     controller_errors: [],
     firmware_version: '2.1.0',
-    is_demo: true,
-  };
-}
-
-function generateMockCameraFrame() {
-  return {
-    id: `frame-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-    timestamp: new Date().toISOString(),
-    image_url: `/demo/camera-frame-${Math.floor(Math.random() * 5) + 1}.jpg`,
-    width: 640,
-    height: 480,
-    camera_status: 'connected',
-    is_demo: true,
-  };
-}
-
-function generateMockCameraStatus() {
-  return {
-    camera_id: 'CAM-DRAINAGE-001',
-    connection_status: 'connected',
-    stream_url: '/ai/stream',
-    last_frame: new Date().toISOString(),
-    fps: 15,
-    resolution: '640x480',
-    error_message: null,
-    is_demo: true,
-  };
-}
-
-function generateMockAIDetection(frameId: string) {
-  const levels = ['normal', 'moderate', 'high', 'overloading'] as const;
-  const weights = [0.5, 0.3, 0.15, 0.05];
-  const random = Math.random();
-  let level = 'normal';
-  let cumulative = 0;
-  
-  for (let i = 0; i < weights.length; i++) {
-    cumulative += weights[i];
-    if (random <= cumulative) {
-      level = levels[i];
-      break;
-    }
-  }
-
-  const categories = ['plastic_bottle', 'plastic_bag', 'paper', 'leaves', 'solid_debris', 'organic_waste', 'metal_can', 'styrofoam'];
-  const detectionCount = level === 'normal' ? Math.floor(Math.random() * 2) : 
-                         level === 'moderate' ? 1 + Math.floor(Math.random() * 3) :
-                         level === 'high' ? 3 + Math.floor(Math.random() * 4) :
-                         5 + Math.floor(Math.random() * 5);
-
-  const detections = [];
-  for (let i = 0; i < detectionCount; i++) {
-    const category = categories[Math.floor(Math.random() * categories.length)];
-    detections.push({
-      class_id: categories.indexOf(category),
-      class_name: category,
-      confidence: 0.6 + Math.random() * 0.35,
-      bbox: [
-        Math.random() * 0.6,
-        Math.random() * 0.6,
-        0.15 + Math.random() * 0.25,
-        0.15 + Math.random() * 0.25,
-      ] as [number, number, number, number],
-    });
-  }
-
-  return {
-    id: `ai-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-    frame_id: frameId,
-    timestamp: new Date().toISOString(),
-    detections,
-    accumulation_level: level,
-    confidence: detections.length > 0 ? detections.reduce((sum, d) => sum + d.confidence, 0) / detections.length : 0,
-    processing_time_ms: 45 + Math.floor(Math.random() * 30),
-    model_version: 'yolov8n-drainage-v1.2',
-    is_demo: true,
-  };
-}
-
-function generateMockAIModelStatus() {
-  return {
-    model_id: 'yolov8n-drainage-v1.2',
-    connection_status: 'connected',
-    model_version: '1.2.0',
-    classes: ['plastic_bottle', 'plastic_bag', 'paper', 'leaves', 'solid_debris', 'organic_waste', 'metal_can', 'styrofoam'],
-    last_inference: new Date().toISOString(),
-    avg_inference_time_ms: 52,
-    error_message: null,
     is_demo: true,
   };
 }

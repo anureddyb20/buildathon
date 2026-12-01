@@ -32,10 +32,6 @@ import {
   generateDemoUltrasonicReading,
   generateDemoFlowReading,
   generateDemoESP32Status,
-  generateDemoCameraFrame,
-  generateDemoAIDetection,
-  generateDemoCameraStatus,
-  generateDemoAIModelStatus,
   generateDemoWasteAccumulationEvent,
   generateDemoOverloadingDetection,
   generateDemoFilterStatus,
@@ -48,7 +44,6 @@ import {
   generateDemoSettings,
   generateFlowHistory,
   generateUltrasonicHistory,
-  generateAIDetectionHistory,
   generateOverloadingIncidents,
   generateMechanicalHistory,
   generateChamberHistory,
@@ -118,8 +113,6 @@ interface DataContextType {
   // Demo data generators (for testing)
   simulateUltrasonicReading: () => void;
   simulateFlowReading: () => void;
-  simulateAIDetection: () => void;
-  simulateOverloadingEvent: () => void;
 }
 
 const DataContext = createContext<DataContextType | null>(null);
@@ -186,9 +179,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setFlowReading(generateDemoFlowReading(true, 0));
       previousFlowPulseCount.current = 0;
       setEsp32Status(generateDemoESP32Status(true));
-      setCameraFrame(generateDemoCameraFrame(true));
-      setCameraStatus(generateDemoCameraStatus(true));
-      setAIModelStatus(generateDemoAIModelStatus(true));
       setPrimaryFilter(generateDemoFilterStatus('primary', true));
       setSecondaryFilter(generateDemoFilterStatus('secondary', true));
       setMechanicalComponents(generateDemoMechanicalComponents(true));
@@ -199,7 +189,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setSettings(generateDemoSettings());
       setFlowHistory(generateFlowHistory(24, true));
       setUltrasonicHistory(generateUltrasonicHistory(24, true));
-      setAIDetectionHistory(generateAIDetectionHistory(50, true));
       setOverloadingIncidents(generateOverloadingIncidents(20, true));
       setMechanicalHistory(generateMechanicalHistory(100, true));
       setChamberHistory(generateChamberHistory(100, true));
@@ -381,34 +370,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setEsp32Status(generateDemoESP32Status(true));
     }, demoConfig.update_interval_ms);
 
-    const cameraInterval = setInterval(() => {
-      const frame = generateDemoCameraFrame(true);
-      setCameraFrame(frame);
-      setCameraStatus(generateDemoCameraStatus(true));
-      
-      const detection = generateDemoAIDetection(frame.id, true);
-      setAIDetection(detection);
-      setAIDetectionHistory(prev => [...prev.slice(-49), {
-        id: detection.id,
-        timestamp: detection.timestamp,
-        accumulation_level: detection.accumulation_level,
-        detection_count: detection.detections.length,
-        categories: detection.detections.map(d => d.class_name),
-        max_confidence: detection.confidence,
-      }]);
-      
-      const currentFlow = flowReading?.flow_rate_lpm || 0;
-      const previousFlow = flowHistory[flowHistory.length - 2]?.flow_rate_lpm || currentFlow;
-      const wasteEvent = generateDemoWasteAccumulationEvent(detection, currentFlow, previousFlow, true);
-      setWasteAccumulationEvent(wasteEvent);
-      
-      const overloadEvent = generateDemoOverloadingDetection(frame.id, detection, currentFlow, true);
-      if (overloadEvent) {
-        setOverloadingDetection(overloadEvent);
-        setOverloadingHistory(prev => [overloadEvent, ...prev.slice(-19)]);
-      }
-    }, demoConfig.update_interval_ms * 2.5); // AI runs less frequently
-
     const filterInterval = setInterval(() => {
       setPrimaryFilter(generateDemoFilterStatus('primary', true));
       setSecondaryFilter(generateDemoFilterStatus('secondary', true));
@@ -440,12 +401,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       clearInterval(interval);
-      clearInterval(cameraInterval);
       clearInterval(filterInterval);
       clearInterval(mechanicalInterval);
       clearInterval(healthInterval);
     };
-  }, [isDemoMode, flowReading, flowHistory]);
+  }, [isDemoMode]);
 
   // Actions
   const setDemoMode = useCallback((enabled: boolean) => {
@@ -515,33 +475,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setFlowReading(reading);
   }, []);
 
-  const simulateAIDetection = useCallback(() => {
-    const frame = generateDemoCameraFrame(true);
-    setCameraFrame(frame);
-    const detection = generateDemoAIDetection(frame.id, true);
-    setAIDetection(detection);
-  }, []);
-
-  const simulateOverloadingEvent = useCallback(() => {
-    const frame = generateDemoCameraFrame(true);
-    const detection: AIDetection = {
-      ...generateDemoAIDetection(frame.id, true),
-      accumulation_level: 'overloading',
-      detections: [
-        { class_id: 0, class_name: 'plastic_bottle', confidence: 0.95, bbox: [0.2, 0.3, 0.3, 0.4] },
-        { class_id: 2, class_name: 'solid_debris', confidence: 0.92, bbox: [0.5, 0.4, 0.25, 0.3] },
-        { class_id: 4, class_name: 'leaves', confidence: 0.88, bbox: [0.1, 0.1, 0.4, 0.2] },
-      ],
-    };
-    setAIDetection(detection);
-    
-    const overloadEvent = generateDemoOverloadingDetection(frame.id, detection, 0.5, true);
-    if (overloadEvent) {
-      setOverloadingDetection(overloadEvent);
-      setOverloadingHistory(prev => [overloadEvent, ...prev.slice(-19)]);
-    }
-  }, []);
-
   return (
     <DataContext.Provider value={{
       isDemoMode,
@@ -579,8 +512,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       simulateUltrasonicReading,
       simulateFlowReading,
-      simulateAIDetection,
-      simulateOverloadingEvent,
     }}>
       {children}
     </DataContext.Provider>
