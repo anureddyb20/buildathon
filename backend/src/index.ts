@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'http';
-import { Server, Socket } from 'socket.io';
+import { Server } from 'socket.io';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -24,8 +24,7 @@ dotenv.config();
 
 const app = express();
 const httpServer = createServer(app);
-/** @type {Server<Socket>} */
-const io = new Server(httpServer, {
+const io: Server = new Server(httpServer, {
   cors: {
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',
     methods: ['GET', 'POST'],
