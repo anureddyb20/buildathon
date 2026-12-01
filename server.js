@@ -14,7 +14,6 @@ const { createServer } = require('http');
 const { parse } = require('url');
 const path = require('path');
 const express = require('express');
-const next = require('next');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -22,12 +21,16 @@ const morgan = require('morgan');
 const dotenv = require('dotenv');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
+const rootDir = __dirname;
+const nextDir = path.join(rootDir, 'frontend');
+const next = require(require.resolve('next', { paths: [nextDir] }));
+
 if (process.argv.includes('--prod')) {
     process.env.NODE_ENV = 'production';
 }
 
 // Load environment variables (without overriding explicit NODE_ENV)
-dotenv.config({ path: path.join(__dirname, 'backend', '.env') });
+dotenv.config({ path: path.join(rootDir, 'backend', '.env') });
 
 const dev = process.env.NODE_ENV !== 'production';
 const port = parseInt(process.env.PORT || '3000', 10);
@@ -46,7 +49,7 @@ function startAiService() {
         return null;
     }
 
-    const aiDir = path.join(__dirname, 'ai-service');
+    const aiDir = path.join(rootDir, 'ai-service');
     const pythonCmd = process.env.PYTHON_BIN || 'python';
     const args = [
         '-m', 'uvicorn', 'src.main:app',
@@ -94,8 +97,8 @@ async function main() {
     console.log('Smart Drainage Dashboard - Unified Server');
     console.log('========================================');
 
-    // 1. Prepare Next.js directly inside this process (no separate port 3001)
-    const nextDir = path.join(__dirname, 'frontend');
+    // 1. Run Next.js from frontend/ as cwd so Tailwind, .env.local, and React resolve cleanly
+    process.chdir(nextDir);
     const nextApp = next({ dev, hostname: 'localhost', port, dir: nextDir });
     const nextHandler = nextApp.getRequestHandler();
 
@@ -129,7 +132,7 @@ async function main() {
     });
 
     // Load compiled backend routes
-    const backendDist = path.join(__dirname, 'backend', 'dist');
+    const backendDist = path.join(rootDir, 'backend', 'dist');
     let setupSocketHandlers;
     let demoDataService;
 
@@ -185,10 +188,7 @@ async function main() {
     }));
 
     // All other requests go directly to Next.js on the SAME server & port
-    expressApp.all('*', (req, res) => {
-        const parsedUrl = parse(req.url, true);
-        return nextHandler(req, res, parsedUrl);
-    });
+    expressApp.all('*', (req, res) => nextHandler(req, res));
 
     // 4. Create ONE HTTP server and attach Socket.IO + Next.js HMR upgrades
     const httpServer = createServer(expressApp);
