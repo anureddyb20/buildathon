@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+// Select component replaced with native select
 import {
   Settings,
   RotateCcw,
@@ -25,11 +25,12 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { useData } from '@/context/DataContext';
+import type { SystemSettings } from '@/types';
 
 export function SettingsPage() {
   const { settings, updateSettings, isDemoMode, setDemoMode } = useData();
   const [activeTab, setActiveTab] = useState<'general' | 'thresholds' | 'notifications' | 'camera' | 'ai' | 'mechanical' | 'maintenance' | 'security'>('general');
-  const [editedSettings, setEditedSettings] = useState<Partial<typeof settings>>({});
+  const [editedSettings, setEditedSettings] = useState<Partial<SystemSettings>>({});
 
   const tabs = [
     { id: 'general', label: 'General', icon: Settings },
@@ -48,14 +49,14 @@ export function SettingsPage() {
 
   const handleChange = (path: string, value: unknown) => {
     const keys = path.split('.');
-    const newSettings = { ...editedSettings };
-    let obj = newSettings;
+    const newSettings = { ...editedSettings } as Record<string, unknown>;
+    let obj: Record<string, unknown> = newSettings;
     for (let i = 0; i < keys.length - 1; i++) {
-      obj[keys[i]] = { ...(obj[keys[i]] as object), ...{} };
+      obj[keys[i]] = { ...((obj[keys[i]] as Record<string, unknown>) || {}), ...{} };
       obj = obj[keys[i]] as Record<string, unknown>;
     }
     obj[keys[keys.length - 1]] = value;
-    setEditedSettings(newSettings);
+    setEditedSettings(newSettings as Partial<SystemSettings>);
   };
 
   return (
@@ -162,33 +163,33 @@ export function SettingsPage() {
               label="Timezone"
               description="Timezone for timestamps and scheduling"
               renderInput={() => (
-                <Select
+                <select
                   value={editedSettings.timezone || 'UTC'}
-                  onValueChange={(v) => handleChange('timezone', v)}
-                  options={[
-                    { value: 'UTC', label: 'UTC' },
-                    { value: 'America/New_York', label: 'Eastern Time' },
-                    { value: 'America/Chicago', label: 'Central Time' },
-                    { value: 'America/Denver', label: 'Mountain Time' },
-                    { value: 'America/Los_Angeles', label: 'Pacific Time' },
-                  ]}
-                />
+                  onChange={(e) => handleChange('timezone', e.target.value)}
+                  className="input-field w-44"
+                >
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">Eastern Time</option>
+                  <option value="America/Chicago">Central Time</option>
+                  <option value="America/Denver">Mountain Time</option>
+                  <option value="America/Los_Angeles">Pacific Time</option>
+                </select>
               )}
             />
             <SettingRow
               label="Language"
               description="Interface language"
               renderInput={() => (
-                <Select
+                <select
                   value={editedSettings.language || 'en'}
-                  onValueChange={(v) => handleChange('language', v)}
-                  options={[
-                    { value: 'en', label: 'English' },
-                    { value: 'es', label: 'Spanish' },
-                    { value: 'fr', label: 'French' },
-                    { value: 'de', label: 'German' },
-                  ]}
-                />
+                  onChange={(e) => handleChange('language', e.target.value)}
+                  className="input-field w-44"
+                >
+                  <option value="en">English</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                  <option value="de">German</option>
+                </select>
               )}
             />
           </SettingsPanel>
@@ -364,15 +365,15 @@ export function SettingsPage() {
               label="Resolution"
               description="Camera stream resolution"
               renderInput={() => (
-                <Select
+                <select
                   value={editedSettings.camera?.resolution || settings.camera.resolution}
-                  onValueChange={(v) => handleChange('camera.resolution', v)}
-                  options={[
-                    { value: '640x480', label: '640x480 (VGA)' },
-                    { value: '1280x720', label: '1280x720 (HD)' },
-                    { value: '1920x1080', label: '1920x1080 (Full HD)' },
-                  ]}
-                />
+                  onChange={(e) => handleChange('camera.resolution', e.target.value)}
+                  className="input-field w-44"
+                >
+                  <option value="640x480">640x480 (VGA)</option>
+                  <option value="1280x720">1280x720 (HD)</option>
+                  <option value="1920x1080">1920x1080 (Full HD)</option>
+                </select>
               )}
             />
           </SettingsPanel>
@@ -479,30 +480,30 @@ export function SettingsPage() {
               label="API Key"
               description="API key for external integrations"
               renderInput={() => (
-                <Input type="password" value={editedSettings.api_key || ''} placeholder="••••••••" onChange={(e) => handleChange('api_key', e.target.value)} />
+                <Input type="password" value={editedSettings.security?.api_key || ''} placeholder="••••••••" onChange={(e) => handleChange('security.api_key', e.target.value)} />
               )}
             />
             <SettingRow
               label="Webhook URL"
               description="Webhook endpoint for alert notifications"
               renderInput={() => (
-                <Input value={editedSettings.webhook_url || ''} placeholder="https://example.com/webhook" onChange={(e) => handleChange('webhook_url', e.target.value)} />
+                <Input value={editedSettings.security?.webhook_url || ''} placeholder="https://example.com/webhook" onChange={(e) => handleChange('security.webhook_url', e.target.value)} />
               )}
             />
             <SettingRow
               label="Data Retention"
               description="How long to keep historical data"
               renderInput={() => (
-                <Select
-                  value={editedSettings.data_retention_days || '90'}
-                  onValueChange={(v) => handleChange('data_retention_days', v)}
-                  options={[
-                    { value: '30', label: '30 Days' },
-                    { value: '90', label: '90 Days' },
-                    { value: '180', label: '180 Days' },
-                    { value: '365', label: '1 Year' },
-                  ]}
-                />
+                <select
+                  value={editedSettings.security?.data_retention_days || '90'}
+                  onChange={(e) => handleChange('security.data_retention_days', e.target.value)}
+                  className="input-field w-44"
+                >
+                  <option value="30">30 Days</option>
+                  <option value="90">90 Days</option>
+                  <option value="180">180 Days</option>
+                  <option value="365">1 Year</option>
+                </select>
               )}
             />
           </SettingsPanel>

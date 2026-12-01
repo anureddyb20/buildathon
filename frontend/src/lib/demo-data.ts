@@ -283,7 +283,7 @@ export function generateDemoOverloadingDetection(
     camera_frame_id: frameId,
     ai_detection_id: aiDetection.id,
     accumulation_level: aiDetection.accumulation_level,
-    detected_categories: [...new Set(aiDetection.detections.map(d => d.class_name))],
+    detected_categories: Array.from(new Set(aiDetection.detections.map(d => d.class_name))),
     max_confidence: Math.max(...aiDetection.detections.map(d => d.confidence)),
     flow_rate_at_detection: flowRate,
     is_confirmed: true,

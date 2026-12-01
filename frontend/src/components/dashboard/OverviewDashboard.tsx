@@ -356,7 +356,7 @@ export function OverviewDashboard() {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
-                  Confidence: {(aiDetection?.confidence * 100).toFixed(1)}% • 
+                  Confidence: {((aiDetection?.confidence ?? 0) * 100).toFixed(1)}% • 
                   {aiDetection?.detections.length || 0} objects detected
                 </p>
               </div>
@@ -578,7 +578,9 @@ function ComponentStatusCard({ title, icon: Icon, status, details }: ComponentSt
         <CardTitle className="flex items-center gap-2">
           <Icon className="w-5 h-5 text-primary" />
           {title}
-          <StatusBadge status={status} size="sm" className="ml-auto" />
+          <span className="ml-auto">
+            <StatusBadge status={status} size="sm" />
+          </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0">

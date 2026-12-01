@@ -251,7 +251,7 @@ export function CameraPage() {
                   />
                 </div>
                 <div className="flex items-center justify-between mt-2 text-sm text-muted-foreground">
-                  <span>Confidence: {(aiDetection?.confidence * 100).toFixed(1)}%</span>
+                  <span>Confidence: {((aiDetection?.confidence ?? 0) * 100).toFixed(1)}%</span>
                   <span>Objects: {aiDetection?.detections.length || 0}</span>
                   <span>Model: {aiModelStatus?.model_version || 'N/A'}</span>
                 </div>

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge, StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+// Select component replaced with native select
 import {
   AlertTriangle,
   Bell,
@@ -107,28 +107,26 @@ export function AlertsPage() {
                 className="max-w-xs"
               />
             </div>
-            <Select
+            <select
               value={filterSeverity}
-              onValueChange={setFilterSeverity}
-              options={[
-                { value: 'all', label: 'All Severities' },
-                { value: 'critical', label: 'Critical' },
-                { value: 'warning', label: 'Warning' },
-                { value: 'info', label: 'Info' },
-              ]}
-              className="w-40"
-            />
-            <Select
+              onChange={(e) => setFilterSeverity(e.target.value as any)}
+              className="input-field w-40"
+            >
+              <option value="all">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="warning">Warning</option>
+              <option value="info">Info</option>
+            </select>
+            <select
               value={filterStatus}
-              onValueChange={setFilterStatus}
-              options={[
-                { value: 'all', label: 'All Statuses' },
-                { value: 'active', label: 'Active' },
-                { value: 'acknowledged', label: 'Acknowledged' },
-                { value: 'resolved', label: 'Resolved' },
-              ]}
-              className="w-40"
-            />
+              onChange={(e) => setFilterStatus(e.target.value as any)}
+              className="input-field w-40"
+            >
+              <option value="all">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="acknowledged">Acknowledged</option>
+              <option value="resolved">Resolved</option>
+            </select>
           </div>
         </CardContent>
       </Card>
@@ -299,7 +297,7 @@ function AlertRow({ alert, isExpanded, onToggle, onAcknowledge, onResolve }: Ale
               </Button>
             )}
             {(alert.status === 'active' || alert.status === 'acknowledged') && (
-              <Button variant="success" size="sm" onClick={onResolve}>
+              <Button variant="primary" size="sm" onClick={onResolve}>
                 <CheckCircle className="w-3 h-3" />
                 Resolve
               </Button>

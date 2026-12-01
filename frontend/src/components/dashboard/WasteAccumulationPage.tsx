@@ -309,7 +309,7 @@ export function WasteAccumulationPage() {
                     }}
                   />
                   <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                    <Cell fill={({ payload }) => payload[0]?.payload?.color || COLORS.primary} />
+                    <Cell fill={((props: { payload: { payload?: { color?: string } }[] }) => props.payload[0]?.payload?.color || COLORS.primary) as any} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>

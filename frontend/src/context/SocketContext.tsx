@@ -21,16 +21,12 @@ import type {
   SystemHealth,
 } from '@/types';
 
-type SocketEventMap = {
-  [K in keyof WSEvents]: (data: WSEvents[K]) => void;
-};
-
 interface SocketContextType {
   socket: Socket | null;
   isConnected: boolean;
   connectionError: string | null;
-  on: <K extends keyof WSEvents>(event: K, handler: SocketEventMap[K]) => void;
-  off: <K extends keyof WSEvents>(event: K, handler?: SocketEventMap[K]) => void;
+  on: <K extends keyof WSEvents>(event: K, handler: (data: WSEvents[K]) => void) => void;
+  off: <K extends keyof WSEvents>(event: K, handler?: (data: WSEvents[K]) => void) => void;
   emit: (event: string, data?: unknown) => void;
   requestDemoData: () => void;
   toggleDemoMode: (enabled: boolean) => void;
@@ -97,14 +93,14 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const on = useCallback(<K extends keyof WSEvents>(event: K, handler: SocketEventMap[K]) => {
+  const on = useCallback(<K extends keyof WSEvents>(event: K, handler: (data: WSEvents[K]) => void) => {
     if (!handlersRef.current.has(event)) {
       handlersRef.current.set(event, new Set());
     }
     handlersRef.current.get(event)!.add(handler);
   }, []);
 
-  const off = useCallback(<K extends keyof WSEvents>(event: K, handler?: SocketEventMap[K]) => {
+  const off = useCallback(<K extends keyof WSEvents>(event: K, handler?: (data: WSEvents[K]) => void) => {
     if (handler) {
       handlersRef.current.get(event)?.delete(handler);
     } else {

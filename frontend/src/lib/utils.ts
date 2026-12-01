@@ -180,13 +180,13 @@ export function formatDistance(cm: number): string {
   return `${(cm / 100).toFixed(2)} m`;
 }
 
-export function getChamberStatusColor(status: string): string {
+export function getChamberStatusColor(status: string): 'success' | 'warning' | 'danger' | 'info' | 'primary' {
   switch (status) {
-    case 'normal': return 'text-success';
-    case 'filling': return 'text-info';
-    case 'nearly_full': return 'text-warning';
-    case 'full': return 'text-destructive';
-    default: return 'text-muted-foreground';
+    case 'normal': return 'success';
+    case 'filling': return 'info';
+    case 'nearly_full': return 'warning';
+    case 'full': return 'danger';
+    default: return 'info';
   }
 }
 

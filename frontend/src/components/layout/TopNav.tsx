@@ -184,7 +184,7 @@ export function TopNav({ sidebarCollapsed }: TopNavProps) {
                       )}
                     >
                       <div className="flex items-start gap-3">
-                        <Badge variant={alert.severity} size="sm">
+                        <Badge variant={alert.severity === 'critical' ? 'danger' : alert.severity} size="sm">
                           {alert.severity}
                         </Badge>
                         <div className="flex-1 min-w-0">

@@ -309,6 +309,12 @@ export interface Device {
 
 // Settings
 export interface SystemSettings {
+  // General
+  system_name: string;
+  location: string;
+  timezone: string;
+  language: string;
+  
   demo_mode: DemoModeState;
   thresholds: {
     chamber_nearly_full: number; // percentage
@@ -345,6 +351,11 @@ export interface SystemSettings {
   maintenance: {
     filter_inspection_interval_days: number;
     chamber_cleaning_reminder_threshold: number; // percentage
+  };
+  security: {
+    api_key: string;
+    webhook_url: string;
+    data_retention_days: string;
   };
 }
 
