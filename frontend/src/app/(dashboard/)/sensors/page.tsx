@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { SensorsPage } from '@/components/sensors/SensorsPage';
+import { SensorsPage as SensorsPageComponent } from '@/components/sensors/SensorsPage';
 
 export default function SensorsPage() {
   return (
     <DashboardLayout>
-      <SensorsPage />
+      <SensorsPageComponent />
     </DashboardLayout>
   );
 }
