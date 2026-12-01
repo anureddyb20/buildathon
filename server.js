@@ -18,7 +18,7 @@ const path = require('path');
 // Load environment variables
 dotenv.config({ path: path.join(__dirname, 'backend', '.env') });
 
-const dev = process.env.NODE_ENV !== 'production';
+const dev = true; // Use development mode for better error handling
 const hostname = process.env.HOSTNAME || '0.0.0.0';
 const port = parseInt(process.env.PORT || '3000', 10);
 
