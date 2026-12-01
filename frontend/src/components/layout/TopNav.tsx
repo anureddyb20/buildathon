@@ -14,7 +14,7 @@ interface TopNavProps {
 
 export function TopNav({ sidebarCollapsed }: TopNavProps) {
   const { isConnected, connectionError, requestDemoData } = useSocket();
-  const { isDemoMode, setDemoMode, simulateUltrasonicReading, simulateFlowReading, simulateAIDetection, simulateOverloadingEvent } = useData();
+  const { isDemoMode, setDemoMode, simulateUltrasonicReading, simulateFlowReading } = useData();
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [demoMenuOpen, setDemoMenuOpen] = useState(false);
@@ -114,20 +114,6 @@ export function TopNav({ sidebarCollapsed }: TopNavProps) {
                   >
                     <Waves className="w-4 h-4" />
                     Simulate Flow Reading
-                  </button>
-                  <button
-                    onClick={simulateAIDetection}
-                    className="w-full px-3 py-2 text-left text-sm text-foreground hover:bg-secondary rounded-md flex items-center gap-2"
-                  >
-                    <Video className="w-4 h-4" />
-                    Simulate AI Detection
-                  </button>
-                  <button
-                    onClick={simulateOverloadingEvent}
-                    className="w-full px-3 py-2 text-left text-sm text-destructive hover:bg-secondary rounded-md flex items-center gap-2"
-                  >
-                    <AlertCircle className="w-4 h-4" />
-                    Simulate Overloading Event
                   </button>
                 </div>
               </div>

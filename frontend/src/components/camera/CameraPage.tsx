@@ -33,47 +33,31 @@ export function CameraPage() {
     cameraStatus,
     aiDetection,
     aiModelStatus,
-    wasteAccumulationEvent,
     overloadingDetection,
     overloadingHistory,
-    simulateAIDetection,
-    simulateOverloadingEvent,
   } = useData();
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showDetections, setShowDetections] = useState(true);
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.5);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Simulate camera stream (in production, this would be WebRTC or MJPEG)
-  useEffect(() => {
-    if (cameraFrame?.image_url && videoRef.current) {
-      // In demo mode, we'll use a placeholder image
-      // Real implementation would connect to WebRTC/MJPEG stream
-    }
-  }, [cameraFrame]);
+  const isVideoStream = Boolean(
+    cameraFrame?.image_url && /\.(mp4|webm|ogg|m3u8)(\?.*)?$/i.test(cameraFrame.image_url)
+  );
 
   const handleSnapshot = () => {
-    if (videoRef.current && canvasRef.current) {
-      const ctx = canvasRef.current.getContext('2d');
-      if (ctx) {
-        canvasRef.current.width = videoRef.current.videoWidth;
-        canvasRef.current.height = videoRef.current.videoHeight;
-        ctx.drawImage(videoRef.current, 0, 0);
-        const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.9);
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = `drainage-snapshot-${Date.now()}.jpg`;
-        link.click();
-      }
-    }
+    if (!cameraFrame?.image_url) return;
+    const link = document.createElement('a');
+    link.href = cameraFrame.image_url;
+    link.download = `drainage-snapshot-${Date.now()}.jpg`;
+    link.click();
   };
 
   const handleFullscreen = () => {
-    if (videoRef.current) {
+    if (containerRef.current) {
       if (!isFullscreen) {
-        videoRef.current.requestFullscreen().catch(console.error);
+        containerRef.current.requestFullscreen().catch(console.error);
       } else {
         document.exitFullscreen().catch(console.error);
       }
@@ -88,18 +72,13 @@ export function CameraPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Live Camera & AI Detection</h1>
           <p className="text-muted-foreground mt-1">
-            Real-time drainage channel monitoring with waste detection
+            Real-time drainage channel monitoring with trained AI waste detection
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={simulateAIDetection}>
-            <RotateCcw className="w-4 h-4" />
-            Simulate Detection
-          </Button>
-          <Button variant="danger" size="sm" onClick={simulateOverloadingEvent}>
-            <Zap className="w-4 h-4" />
-            Simulate Overloading
-          </Button>
+          <Badge variant="outline" size="sm">
+            {aiModelStatus?.connection_status === 'connected' ? 'AI Model Connected' : 'Awaiting Trained Model'}
+          </Badge>
         </div>
       </div>
 
@@ -124,19 +103,24 @@ export function CameraPage() {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="relative aspect-video bg-background overflow-hidden">
-                {/* Camera Stream Placeholder */}
-                {cameraStatus?.connection_status === 'connected' && cameraFrame ? (
+              <div ref={containerRef} className="relative aspect-video bg-background overflow-hidden">
+                {cameraStatus?.connection_status === 'connected' && cameraFrame?.image_url ? (
                   <>
-                    <video
-                      ref={videoRef}
-                      className="w-full h-full object-cover"
-                      autoPlay
-                      muted
-                      playsInline
-                      src={cameraFrame.image_url}
-                    />
-                    <canvas ref={canvasRef} className="hidden" />
+                    {isVideoStream ? (
+                      <video
+                        className="w-full h-full object-cover"
+                        autoPlay
+                        muted
+                        playsInline
+                        src={cameraFrame.image_url}
+                      />
+                    ) : (
+                      <img
+                        src={cameraFrame.image_url}
+                        alt="Live drainage camera feed"
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                     {/* AI Detection Overlay */}
                     {showDetections && aiDetection && (
                       <AIDetectionOverlay
@@ -159,15 +143,9 @@ export function CameraPage() {
                     <h3 className="text-lg font-medium text-foreground mb-1">
                       {cameraStatus?.connection_status === 'connecting' ? 'Connecting...' : 'Camera Offline'}
                     </h3>
-                    <p className="text-sm text-muted-foreground text-center max-w-xs">
-                      {cameraStatus?.error_message || 'No camera feed available. Check connection and camera status.'}
+                    <p className="text-sm text-muted-foreground text-center max-w-sm">
+                      {cameraStatus?.error_message || 'Waiting for live camera feed and trained AI model. No simulated frames are generated.'}
                     </p>
-                    {cameraStatus?.connection_status !== 'connecting' && (
-                      <Button variant="primary" size="sm" className="mt-4" onClick={simulateAIDetection}>
-                        <RotateCcw className="w-4 h-4" />
-                        Simulate Camera Feed
-                      </Button>
-                    )}
                   </div>
                 )}
 
