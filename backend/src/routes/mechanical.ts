@@ -99,12 +99,22 @@ router.post('/trigger', (req: Request, res: Response) => {
   }
 
   // Simulate operation
-  const operation = {
+  const operation: {
+    id: string;
+    timestamp: string;
+    component_id: string;
+    operation_type: string;
+    status: 'completed' | 'failed' | 'in_progress';
+    duration_ms: number;
+    error_message: string | null;
+    initiated_by: string;
+    is_demo: boolean;
+  } = {
     id: `mech-op-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
     timestamp: new Date().toISOString(),
     component_id,
     operation_type,
-    status: 'in_progress' as const,
+    status: 'in_progress',
     duration_ms: 0,
     error_message: null,
     initiated_by: 'api',
