@@ -1,0 +1,30 @@
+{
+  "name": "smart-drainage-ai-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "python -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8001",
+    "start": "python -m uvicorn src.main:app --host 0.0.0.0 --port 8001",
+    "train": "python src/train.py",
+    "test": "python -m pytest"
+  },
+  "dependencies": {
+    "fastapi": "0.104.0",
+    "uvicorn": "0.24.0",
+    "opencv-python": "4.8.0",
+    "numpy": "1.24.0",
+    "ultralytics": "8.0.0",
+    "torch": "2.1.0",
+    "torchvision": "0.16.0",
+    "pillow": "10.0.0",
+    "requests": "2.31.0",
+    "python-dotenv": "1.0.0",
+    "pydantic": "2.5.0",
+    "supervision": "0.15.0"
+  },
+  "devDependencies": {
+    "pytest": "7.4.0",
+    "black": "23.0.0",
+    "mypy": "1.6.0"
+  }
+}

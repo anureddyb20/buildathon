@@ -1,0 +1,361 @@
+// Prisma Schema for Smart Drainage Monitoring System
+// Run: npx prisma generate && npx prisma db push
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum ConnectionStatus {
+  connected
+  connecting
+  disconnected
+  error
+}
+
+enum AlertSeverity {
+  info
+  warning
+  critical
+}
+
+enum AlertStatus {
+  active
+  acknowledged
+  resolved
+}
+
+enum ChamberStatus {
+  normal
+  filling
+  nearly_full
+  full
+}
+
+enum WasteAccumulationLevel {
+  normal
+  moderate
+  high
+  overloading
+}
+
+enum FlowStatus {
+  normal
+  low
+  zero
+  abnormal
+}
+
+enum SensorStatus {
+  online
+  offline
+  error
+  calibrating
+}
+
+enum MechanicalStatus {
+  idle
+  operating
+  fault
+  maintenance
+}
+
+enum FilterStatus {
+  clean
+  accumulating
+  needs_inspection
+  needs_cleaning
+  fault
+}
+
+enum OperationType {
+  auto_cycle
+  manual_trigger
+  maintenance
+  emergency
+}
+
+enum OperationStatus {
+  completed
+  failed
+  in_progress
+}
+
+enum DeviceType {
+  esp32
+  camera
+  ai_server
+  sensor_ultrasonic
+  sensor_flow
+  servo_mg996r
+  servo_sg90
+}
+
+enum ChamberAction {
+  filled
+  emptied
+  cleaned
+  threshold_reached
+}
+
+// Models
+model SensorReading {
+  id        String   @id @default(cuid())
+  timestamp DateTime @default(now())
+  
+  // Ultrasonic sensor fields
+  distance_cm           Float?
+  fill_percentage       Float?
+  remaining_capacity_cm Float?
+  chamber_status        ChamberStatus?
+  sensor_status         SensorStatus?
+  
+  // Flow sensor fields
+  pulse_count        BigInt?
+  flow_rate_lpm      Float?
+  total_volume_l     Float?
+  flow_status        FlowStatus?
+  conversion_factor  Float?
+  
+  // Common
+  device_id  String
+  is_demo    Boolean  @default(false)
+  created_at DateTime @default(now())
+  
+  @@index([device_id, timestamp])
+  @@index([timestamp])
+}
+
+model ESP32Status {
+  id              String   @id @default(cuid())
+  device_id       String   @unique
+  connection_status ConnectionStatus
+  wifi_connected  Boolean
+  wifi_rssi       Int?
+  last_communication DateTime?
+  uptime_seconds  BigInt
+  free_heap       Int
+  ultrasonic_status SensorStatus
+  flow_status     SensorStatus
+  controller_errors String[]
+  firmware_version String
+  is_demo         Boolean  @default(false)
+  updated_at      DateTime @updatedAt
+  
+  @@index([device_id])
+}
+
+model CameraFrame {
+  id           String   @id @default(cuid())
+  camera_id    String
+  image_url    String
+  width        Int
+  height       Int
+  camera_status ConnectionStatus
+  timestamp    DateTime @default(now())
+  is_demo      Boolean  @default(false)
+  
+  @@index([camera_id, timestamp])
+}
+
+model AIDetection {
+  id                 String   @id @default(cuid())
+  frame_id           String
+  timestamp          DateTime @default(now())
+  detections         Json     // Array of detection objects
+  accumulation_level WasteAccumulationLevel
+  confidence         Float
+  processing_time_ms Int
+  model_version      String
+  is_demo            Boolean  @default(false)
+  
+  @@index([frame_id])
+  @@index([timestamp])
+  @@index([accumulation_level])
+}
+
+model AIModelStatus {
+  id                  String   @id @default(cuid())
+  model_id            String   @unique
+  connection_status   ConnectionStatus
+  model_version       String
+  classes             String[]
+  last_inference      DateTime?
+  avg_inference_time_ms Int
+  error_message       String?
+  is_demo             Boolean  @default(false)
+  updated_at          DateTime @updatedAt
+}
+
+model WasteAccumulationEvent {
+  id                    String   @id @default(cuid())
+  timestamp             DateTime @default(now())
+  accumulation_level    WasteAccumulationLevel
+  current_flow_rate     Float
+  previous_flow_rate    Float
+  flow_change_percent   Float
+  ai_detection_id       String?
+  blockage_risk         String   // none, low, medium, high, confirmed
+  recommended_action    String
+  sensor_validation     Boolean
+  persistence_check     Boolean
+  is_demo               Boolean  @default(false)
+  
+  @@index([timestamp])
+  @@index([accumulation_level])
+  @@index([blockage_risk])
+}
+
+model OverloadingDetection {
+  id                      String   @id @default(cuid())
+  timestamp               DateTime @default(now())
+  camera_frame_id         String
+  ai_detection_id         String
+  accumulation_level      WasteAccumulationLevel
+  detected_categories     String[]
+  max_confidence          Float
+  flow_rate_at_detection  Float
+  is_confirmed            Boolean  @default(false)
+  acknowledged            Boolean  @default(false)
+  resolved                Boolean  @default(false)
+  resolved_at             DateTime?
+  is_demo                 Boolean  @default(false)
+  
+  @@index([timestamp])
+  @@index([is_confirmed])
+  @@index([resolved])
+}
+
+model FilterStatus {
+  id                   String      @id @default(cuid())
+  filter_id            String      @unique // "primary" or "secondary"
+  status               FilterStatus
+  accumulation_level   Float
+  last_inspection      DateTime?
+  last_cleaning        DateTime?
+  next_maintenance_due DateTime?
+  pressure_drop        Float?
+  is_demo              Boolean     @default(false)
+  updated_at           DateTime    @updatedAt
+}
+
+model MechanicalComponent {
+  id               String         @id @default(cuid())
+  component_id     String         @unique
+  name             String
+  type             String         // servo_mg996r, servo_sg90, rake_pusher, bypass_mechanism
+  status           MechanicalStatus
+  current_position Int
+  target_position  Int?
+  total_cycles     BigInt
+  last_operation   DateTime?
+  fault_message    String?
+  is_demo          Boolean        @default(false)
+  updated_at       DateTime       @updatedAt
+}
+
+model MechanicalOperation {
+  id              String        @id @default(cuid())
+  timestamp       DateTime      @default(now())
+  component_id    String
+  operation_type  OperationType
+  status          OperationStatus
+  duration_ms     Int
+  error_message   String?
+  initiated_by    String
+  is_demo         Boolean       @default(false)
+  
+  @@index([component_id, timestamp])
+  @@index([timestamp])
+}
+
+model ChamberData {
+  id                    String       @id @default(cuid())
+  chamber_id            String       @unique
+  capacity_liters       Float
+  current_volume_liters Float
+  fill_percentage       Float
+  condition             ChamberStatus
+  last_emptied          DateTime?
+  cleaning_required     Boolean
+  manual_removal_confirmed Boolean
+  is_demo               Boolean      @default(false)
+  updated_at            DateTime     @updatedAt
+}
+
+model ChamberHistory {
+  id               String        @id @default(cuid())
+  chamber_id       String
+  timestamp        DateTime      @default(now())
+  fill_percentage  Float
+  action           ChamberAction
+  volume_liters    Float
+  is_demo          Boolean       @default(false)
+  
+  @@index([chamber_id, timestamp])
+}
+
+model SystemAlert {
+  id                String      @id @default(cuid())
+  title             String
+  description       String
+  severity          AlertSeverity
+  source_component  String
+  source_id         String
+  timestamp         DateTime    @default(now())
+  status            AlertStatus @default(active)
+  acknowledged_by   String?
+  acknowledged_at   DateTime?
+  resolved_by       String?
+  resolved_at       DateTime?
+  metadata          Json?
+  is_demo           Boolean     @default(false)
+  
+  @@index([severity])
+  @@index([status])
+  @@index([source_component])
+  @@index([timestamp])
+}
+
+model Device {
+  id               String       @id @default(cuid())
+  device_id        String       @unique
+  name             String
+  type             DeviceType
+  status           ConnectionStatus
+  location         String
+  firmware_version String
+  last_seen        DateTime?
+  configuration    Json?
+  is_demo          Boolean      @default(false)
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+  
+  @@index([type])
+  @@index([status])
+}
+
+model SystemSettings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updated_at DateTime @updatedAt
+}
+
+model MaintenanceRecord {
+  id          String   @id @default(cuid())
+  component_id String
+  type        String   // inspection, cleaning, repair, calibration
+  description String
+  performed_by String
+  performed_at DateTime @default(now())
+  next_due    DateTime?
+  notes       String?
+  
+  @@index([component_id, performed_at])
+}
