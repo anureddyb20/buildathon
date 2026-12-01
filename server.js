@@ -49,7 +49,7 @@ nextServer.on('close', function(code) {
 });
 
 // Give Next.js time to start
-setTimeout(startUnifiedServer, 10000);
+setTimeout(startUnifiedServer, 60000);
 
 function startUnifiedServer() {
   // 2. Express backend for API routes
