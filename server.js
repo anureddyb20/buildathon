@@ -3,6 +3,7 @@
  * Runs everything on a single port (3000)
  * 
  * NOTE: Run `npm run build:backend` first to compile TypeScript to backend/dist/
+ * Run `cd frontend && npm run build` to build Next.js in standalone mode
  */
 const { createServer } = require('http');
 const { parse } = require('url');
@@ -18,12 +19,21 @@ const path = require('path');
 // Load environment variables
 dotenv.config({ path: path.join(__dirname, 'backend', '.env') });
 
-const dev = true; // Use development mode for better error handling
+const dev = process.env.NODE_ENV !== 'production';
 const hostname = process.env.HOSTNAME || '0.0.0.0';
 const port = parseInt(process.env.PORT || '3000', 10);
 
-// Initialize Next.js app
-const nextApp = next({ dev, hostname, port, dir: path.join(__dirname, 'frontend') });
+// Initialize Next.js app in standalone mode
+const nextApp = next({ 
+  dev: false, 
+  hostname, 
+  port, 
+  dir: path.join(__dirname, 'frontend'),
+  // Use standalone build output
+  conf: {
+    distDir: path.join(__dirname, 'frontend', '.next'),
+  }
+});
 const nextHandler = nextApp.getRequestHandler();
 
 // Initialize Express app for backend API
