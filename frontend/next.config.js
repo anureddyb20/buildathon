@@ -27,6 +27,10 @@ const nextConfig = {
         source: '/api/ai/:path*',
         destination: 'http://localhost:8001/api/:path*',
       },
+      {
+        source: '/ai/:path*',
+        destination: 'http://localhost:8001/:path*',
+      },
     ];
   },
   webpack(config) {
